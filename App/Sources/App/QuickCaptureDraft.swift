@@ -1,4 +1,5 @@
 import Foundation
+import ArthurKit
 
 /// Shared Craft Quick Capture draft — lives at the App level, injected via
 /// `.environmentObject` at the WindowGroup scene, rather than as local
@@ -20,6 +21,10 @@ enum CaptureTarget: String, CaseIterable, Identifiable {
     case reflection = "Reflection"
     case baserow = "Baserow"
     var id: String { rawValue }
+
+    /// The name shown on screen: "Craft" becomes "Emerson" when Emerson is the
+    /// chosen place for notes. `rawValue` stays as is because it is what's saved.
+    var label: String { rawValue.replacingOccurrences(of: "Craft", with: EmersonLocation.backend.label) }
 
     /// Shorter names for the iPhone's narrow Destination bar and picker.
     var shortName: String {

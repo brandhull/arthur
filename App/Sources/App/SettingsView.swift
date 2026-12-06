@@ -252,8 +252,8 @@ struct SettingsView: View {
                     FieldLabel(title: "Quick Capture opens to")
                     FieldBox(scheme: effectiveScheme) {
                         MenuFieldPicker(
-                            placeholder: CaptureTarget.page.rawValue,
-                            options: CaptureTarget.allCases.map { (label: $0.rawValue, value: $0.rawValue) },
+                            placeholder: CaptureTarget.page.label,
+                            options: CaptureTarget.allCases.map { (label: $0.label, value: $0.rawValue) },
                             noneValue: CaptureTarget.page.rawValue,
                             selection: $defaultCaptureTarget, fontSize: Theme.inputFontSize(), scheme: effectiveScheme
                         )

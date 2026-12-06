@@ -110,8 +110,8 @@ struct TaskRowView: View {
         .onLongPressGesture {
             showingOpenConfirm = true
         }
-        .confirmationDialog("Open in Craft?", isPresented: $showingOpenConfirm, titleVisibility: .visible) {
-            Button("Open in Craft") { Task { await openInCraft() } }
+        .confirmationDialog("Open in \(EmersonLocation.backend.label)?", isPresented: $showingOpenConfirm, titleVisibility: .visible) {
+            Button("Open in \(EmersonLocation.backend.label)") { Task { await openInCraft() } }
             Button("Cancel", role: .cancel) {}
         }
     }

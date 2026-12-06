@@ -166,7 +166,7 @@ struct QuickCaptureView: View {
     }
 
     private func name(_ target: CaptureTarget) -> String {
-        useShortNames ? target.shortName : target.rawValue
+        useShortNames ? target.shortName : target.label
     }
 
     /// What the collapsed Destination bar shows next to its title: the
