@@ -121,7 +121,7 @@ struct QuickCaptureView: View {
             didApplyDefaultTarget = true
             draft.target = defaultTarget
         }
-        documentStore.refreshIfStale(craftLink: store.config.craftLink)
+        documentStore.refreshIfStale(config: store.config)
         loadFolders()
     }
 
@@ -381,7 +381,7 @@ struct QuickCaptureView: View {
         case .task:
             taskFields
         case .reflection:
-            hint("Adds to today's note in Craft.")
+            hint("Adds to today's note in \(EmersonLocation.backend.label).")
         case .bits:
             hint("Saves a new Bit.")
         case .baserow:
@@ -564,8 +564,8 @@ struct QuickCaptureView: View {
         // placeholder says what it is), then the due date (its own text says what it is, so no label).
         FieldBox(scheme: effectiveScheme) {
             MenuFieldPicker(
-                placeholder: "Default (\(store.config.defaultInbox?.name ?? "Craft Inbox"))",
-                options: store.config.inboxes.map { (label: $0.name, value: Optional($0.id)) },
+                placeholder: "Default (\(store.config.activeDefaultInbox?.name ?? (EmersonLocation.backend == .emerson ? "Daily note" : "Craft Inbox")))",
+                options: store.config.activeInboxes.map { (label: $0.name, value: Optional($0.id)) },
                 noneValue: Optional<String>.none,
                 selection: $taskInboxId, fontSize: inputFontSize, scheme: effectiveScheme
             )
@@ -645,7 +645,7 @@ struct QuickCaptureView: View {
 
     private func submitTask() {
         let oneLine = trimmedText.split(whereSeparator: \.isNewline).joined(separator: " ")
-        let inbox = store.config.inboxes.first { $0.id == taskInboxId } ?? store.config.defaultInbox
+        let inbox = store.config.activeInboxes.first { $0.id == taskInboxId } ?? store.config.activeDefaultInbox
         let due = includeDueDate ? dueDate : nil
         isCraftSubmitting = true
         craftErrorMessage = nil
@@ -657,7 +657,7 @@ struct QuickCaptureView: View {
                 finishOneOff(message)
             }
             do {
-                if !outbox.isOnline { throw URLError(.notConnectedToInternet) }
+                if !outbox.isOnline && EmersonLocation.backend == .craft { throw URLError(.notConnectedToInternet) }
                 try await store.addTaskNow(text: oneLine, dueDate: due, destination: inbox)
                 finished("Task added")
             } catch {
@@ -674,11 +674,11 @@ struct QuickCaptureView: View {
     }
 
     private func loadFolders() {
-        guard !isLoadingFolders, store.config.isConfigured else { return }
+        guard !isLoadingFolders, store.config.notesConfigured else { return }
         isLoadingFolders = true
         Task {
             defer { isLoadingFolders = false }
-            let client = CraftClient(url: store.config.craftLink)
+            let client = store.config.notesBackend()
             guard let folders = try? await client.listFolders() else { return }
             allFolders = folders
         }
@@ -689,11 +689,11 @@ struct QuickCaptureView: View {
         let (title, body) = titleAndBody
         isCraftSubmitting = true
         craftErrorMessage = nil
-        let client = CraftClient(url: store.config.craftLink)
+        let client = store.config.notesBackend()
         let folderId = selectedFolder.id
         Task {
             do {
-                if !outbox.isOnline && pendingPage == nil { throw URLError(.notConnectedToInternet) }
+                if !outbox.isOnline && EmersonLocation.backend == .craft && pendingPage == nil { throw URLError(.notConnectedToInternet) }
                 // Reuse a page left over from an earlier attempt whose body
                 // append failed, rather than creating an empty duplicate.
                 let newId: String
@@ -704,7 +704,7 @@ struct QuickCaptureView: View {
                     pendingPage = (newId, title, folderId)
                 }
                 if !body.isEmpty {
-                    try await client.appendBlocks(pageId: newId, markdown: body)
+                    try await client.append(toDocument: newId, markdown: body)
                 }
                 pendingPage = nil
                 draft.text = ""
@@ -775,7 +775,7 @@ struct QuickCaptureView: View {
         guard let selectedDoc else { return }
         isCraftSubmitting = true
         craftErrorMessage = nil
-        let client = CraftClient(url: store.config.craftLink)
+        let client = store.config.notesBackend()
         // Blank line before the ***** — not appended directly onto the
         // last line — so Craft's markdown parser reads it as its own
         // separator block rather than folding it into the capture's last
@@ -786,8 +786,8 @@ struct QuickCaptureView: View {
         let markdown = draft.addSeparator ? draft.text + "\n\n*****" : draft.text
         Task {
             do {
-                if !outbox.isOnline { throw URLError(.notConnectedToInternet) }
-                try await client.appendBlocks(pageId: selectedDoc.id, markdown: markdown)
+                if !outbox.isOnline && EmersonLocation.backend == .craft { throw URLError(.notConnectedToInternet) }
+                try await client.append(toDocument: selectedDoc.id, markdown: markdown)
                 // Mark the top-level parent used, not the sub-page itself,
                 // when one was selected — Brandon: sub-page titles repeat
                 // across parents (many docs have their own "1:1s"), so
@@ -826,7 +826,7 @@ struct QuickCaptureView: View {
         subPagesParentId = doc.id
         isLoadingSubPages = true
         defer { isLoadingSubPages = false }
-        let client = CraftClient(url: store.config.craftLink)
+        let client = store.config.notesBackend()
         subPages = (try? await client.subPages(of: doc.id)) ?? []
     }
 

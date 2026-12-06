@@ -156,7 +156,7 @@ struct ClipPageSection: View {
                         TextField("Search documents…", text: $query)
                             .textFieldStyle(.plain)
                         Button(documentStore.isRefreshing ? "Refreshing…" : "Refresh") {
-                            documentStore.refresh(craftLink: Config.load().craftLink)
+                            documentStore.refresh(config: Config.load())
                         }
                         .disabled(documentStore.isRefreshing)
                     }
@@ -222,7 +222,7 @@ struct ClipPageSection: View {
                 .fixedSize(horizontal: false, vertical: true)
         }
         .onAppear {
-            documentStore.refreshIfStale(craftLink: Config.load().craftLink)
+            documentStore.refreshIfStale(config: Config.load())
             trusted = SelectionGrabber.isTrusted
             canCapture = ScreenshotCapture.isAllowed
         }

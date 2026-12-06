@@ -27,15 +27,17 @@ struct QuickAddView: View {
                 DatePicker("Date", selection: $dueDate, displayedComponents: .date)
             }
 
-            if !config.inboxes.isEmpty {
+            if !config.activeInboxes.isEmpty {
                 Picker("Inbox", selection: $destinationId) {
-                    Text("Default (\(config.defaultInbox?.name ?? "Craft Inbox"))").tag(String?.none)
-                    ForEach(config.inboxes) { inbox in
+                    Text("Default (\(config.activeDefaultInbox?.name ?? (EmersonLocation.backend == .emerson ? "Daily note" : "Craft Inbox")))").tag(String?.none)
+                    ForEach(config.activeInboxes) { inbox in
                         Text(inbox.name).tag(String?.some(inbox.id))
                     }
                 }
             } else {
-                Text("No inbox documents configured yet — open Arthur's Settings.")
+                Text(EmersonLocation.backend == .emerson
+                     ? "New tasks go to the daily note of their due day. Add inbox notes in Arthur's Settings."
+                     : "No inbox documents configured yet — open Arthur's Settings.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
@@ -71,14 +73,14 @@ struct QuickAddView: View {
     }
 
     private func submit() {
-        guard !config.craftLink.isEmpty else {
-            errorMessage = "Set your Craft link in Arthur's Settings first."
+        guard config.notesConfigured else {
+            errorMessage = NotesBackendError.notConfigured(EmersonLocation.backend).localizedDescription
             return
         }
-        let destination = config.inboxes.first { $0.id == destinationId } ?? config.defaultInbox
+        let destination = config.activeInboxes.first { $0.id == destinationId } ?? config.activeDefaultInbox
         isSubmitting = true
         errorMessage = nil
-        let client = CraftClient(url: config.craftLink)
+        let client = config.notesBackend()
         let submittedText = text
         // Same yyyy-MM-dd/.current-timezone formatting as TaskStore.isoDay
         // in the main app — kept as a local static here rather than shared,
@@ -87,8 +89,7 @@ struct QuickAddView: View {
         let schedule = includeDueDate ? Self.isoDay(dueDate) : nil
         Task {
             do {
-                try await client.addTask(markdown: submittedText, schedule: schedule, deadline: nil,
-                                          destinationBlockId: destination?.id)
+                try await client.addTask(text: submittedText, due: schedule, destinationId: destination?.id)
                 text = ""
                 includeDueDate = false
                 dueDate = Date()

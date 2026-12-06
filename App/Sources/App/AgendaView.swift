@@ -88,7 +88,7 @@ struct AgendaView: View {
         }
         .task {
             await store.refreshIfStale()
-            documentStore.refreshIfStale(craftLink: store.config.craftLink)
+            documentStore.refreshIfStale(config: store.config)
         }
         // Brandon leaves Arthur open all day in one focused window, so
         // neither the cold-launch `.task` above nor the scenePhase-driven
@@ -103,7 +103,7 @@ struct AgendaView: View {
             while !Task.isCancelled {
                 try? await Task.sleep(nanoseconds: 30 * 60 * 1_000_000_000)
                 guard !Task.isCancelled else { return }
-                documentStore.refresh(craftLink: store.config.craftLink)
+                documentStore.refresh(config: store.config)
             }
         }
         // `.task` only fires once per view lifecycle (cold launch), not when
@@ -123,14 +123,14 @@ struct AgendaView: View {
         .onChange(of: scenePhase) {
             if scenePhase == .active {
                 Task { await store.refreshIfStale() }
-                documentStore.refreshIfStale(craftLink: store.config.craftLink)
+                documentStore.refreshIfStale(config: store.config)
             }
         }
         .refreshable {
             // Same gap as Settings' Force Sync button — pull-to-refresh
             // only ever covered TaskStore's own data, never the document
             // list Quick Capture searches against.
-            documentStore.refresh(craftLink: store.config.craftLink)
+            documentStore.refresh(config: store.config)
             await store.forceSync()
             await bits.load(store.config)
         }
@@ -195,7 +195,7 @@ struct AgendaView: View {
                 },
                 saveReflection: { text in
                     let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
-                    if !outbox.isOnline && store.config.isConfigured {
+                    if !outbox.isOnline && store.config.isConfigured && EmersonLocation.backend == .craft {
                         outbox.enqueue(OutboxItem(kind: .reflection, text: trimmed, day: OutboxItem.todayString()))
                         return nil
                     }

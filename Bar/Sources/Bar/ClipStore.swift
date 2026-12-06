@@ -1,3 +1,4 @@
+import ArthurKit
 import Foundation
 
 /// The page every clip is appended to, plus a short history of recent clips.
@@ -18,7 +19,8 @@ struct ClipRecord: Codable, Identifiable {
 }
 
 enum ClipStore {
-    private static let pageKey = "arthurbar.clipPage"
+    /// Craft ids and Emerson note paths mean different things, so each keeps its own clip page.
+    private static var pageKey: String { EmersonLocation.backend == .emerson ? "arthurbar.clipPage.emerson" : "arthurbar.clipPage" }
     private static let recentsKey = "arthurbar.recentClips"
     private static let maxRecents = 8
 

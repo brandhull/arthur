@@ -26,7 +26,26 @@ final class TaskStore: ObservableObject {
     @Published var rocksLoading = false
     @Published var rocksSaving = false
 
+    /// Craft only now: Rocks stays on Craft whichever backend the rest uses.
     private var client: CraftClient { CraftClient(url: config.craftLink) }
+
+    /// Where tasks, the daily note and captures live on this device.
+    private var backend: NotesBackend { config.notesBackend() }
+
+    private var usingEmerson: Bool { EmersonLocation.backend == .emerson }
+
+    private var notConfiguredMessage: String {
+        NotesBackendError.notConfigured(EmersonLocation.backend).localizedDescription
+    }
+
+    /// Craft understands "today"; Emerson's files are named by the date.
+    private var todayKey: String { usingEmerson ? Self.isoDay(Date()) : "today" }
+
+    /// What the daily note said when the user started editing, so a change
+    /// made elsewhere meanwhile isn't written over.
+    private var dailyNoteBaseline: String?
+
+    func beginEditingDailyNote() { dailyNoteBaseline = dailyNoteContent }
 
     private var cloudConfigObserver: NSObjectProtocol?
 
@@ -127,8 +146,8 @@ final class TaskStore: ObservableObject {
     }
 
     func refresh() async {
-        guard config.isConfigured else {
-            errorMessage = CraftError.notConfigured.localizedDescription
+        guard config.notesConfigured else {
+            errorMessage = notConfiguredMessage
             return
         }
         isLoading = true
@@ -141,7 +160,7 @@ final class TaskStore: ObservableObject {
             // sitting in regular documents with no date fell through all
             // three gaps entirely, which is why "All" was showing far fewer
             // tasks than Brandon actually has in Craft.
-            tasks = try await client.listTasks(scope: "all")
+            tasks = try await backend.listTasks()
         } catch {
             errorMessage = error.localizedDescription
         }
@@ -154,7 +173,8 @@ final class TaskStore: ObservableObject {
         tasks[idx].done = newDone
         Task {
             do {
-                try await client.setTaskState(id: task.id, state: newDone ? "done" : "todo")
+                try await backend.setTaskDone(task, done: newDone)
+                if usingEmerson { await refresh() }
             } catch {
                 handleTaskWriteFailure(taskId: task.id, error: error) {
                     if let revertIdx = tasks.firstIndex(where: { $0.id == task.id }) {
@@ -190,8 +210,7 @@ final class TaskStore: ObservableObject {
     func clickableLink(for task: CraftTask) async -> URL? {
         if let cached = task.clickableLink, let url = URL(string: cached) { return url }
         do {
-            let link = try await client.clickableLink(forBlockId: task.id)
-            return URL(string: link)
+            return try await backend.link(for: task)
         } catch {
             errorMessage = error.localizedDescription
             return nil
@@ -204,7 +223,8 @@ final class TaskStore: ObservableObject {
         tasks[idx].text = newText
         Task {
             do {
-                try await client.updateTaskText(id: task.id, markdown: newText)
+                try await backend.updateTaskText(task, markdown: newText)
+                if usingEmerson { await refresh() }
             } catch {
                 handleTaskWriteFailure(taskId: task.id, error: error) {
                     if let revertIdx = tasks.firstIndex(where: { $0.id == task.id }) {
@@ -226,7 +246,8 @@ final class TaskStore: ObservableObject {
         tasks[idx].scheduleDate = newDate
         Task {
             do {
-                try await client.updateTaskSchedule(id: task.id, date: Self.isoDay(newDate))
+                try await backend.updateTaskDue(task, day: Self.isoDay(newDate))
+                if usingEmerson { await refresh() }
             } catch {
                 handleTaskWriteFailure(taskId: task.id, error: error) {
                     if let revertIdx = tasks.firstIndex(where: { $0.id == task.id }) {
@@ -242,8 +263,7 @@ final class TaskStore: ObservableObject {
     func addTaskNow(text: String, dueDate: Date?, destination: InboxDestination?) async throws {
         guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
         let schedule = dueDate.map { Self.isoDay($0) }
-        try await client.addTask(markdown: text, schedule: schedule, deadline: nil,
-                                 destinationBlockId: destination?.id)
+        try await backend.addTask(text: text, due: schedule, destinationId: destination?.id)
         await refresh()
     }
 
@@ -257,14 +277,14 @@ final class TaskStore: ObservableObject {
     // MARK: - Daily note
 
     func loadDailyNote() async {
-        guard config.isConfigured else {
-            errorMessage = CraftError.notConfigured.localizedDescription
+        guard config.notesConfigured else {
+            errorMessage = notConfiguredMessage
             return
         }
         dailyNoteLoading = true
         defer { dailyNoteLoading = false }
         do {
-            dailyNoteContent = try await client.dailyNoteMarkdown(day: "today")
+            dailyNoteContent = try await backend.dailyNote(day: todayKey)
         } catch {
             errorMessage = error.localizedDescription
         }
@@ -280,11 +300,11 @@ final class TaskStore: ObservableObject {
         lastAppendWasOffline = false
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return nil }
-        guard config.isConfigured else { return CraftError.notConfigured.localizedDescription }
+        guard config.notesConfigured else { return notConfiguredMessage }
         dailyNoteSaving = true
         defer { dailyNoteSaving = false }
         do {
-            try await client.appendBlocksToDailyNote(day: "today", markdown: trimmed)
+            try await backend.appendToDailyNote(day: todayKey, markdown: trimmed)
         } catch {
             lastAppendWasOffline = isClearlyOffline(error)
             return error.localizedDescription
@@ -301,8 +321,10 @@ final class TaskStore: ObservableObject {
         dailyNoteSaving = true
         defer { dailyNoteSaving = false }
         do {
-            try await client.replaceDailyNoteContent(day: "today", markdown: newContent)
+            try await backend.saveDailyNote(day: todayKey, markdown: newContent,
+                                            was: dailyNoteBaseline ?? dailyNoteContent)
             dailyNoteContent = newContent
+            dailyNoteBaseline = nil
             return true
         } catch {
             errorMessage = error.localizedDescription
@@ -331,7 +353,9 @@ final class TaskStore: ObservableObject {
 
     func loadRocks() async {
         guard config.isConfigured else {
-            errorMessage = CraftError.notConfigured.localizedDescription
+            // Rocks is the one thing that stays on Craft; with Emerson on and no
+            // Craft link there is simply nothing to load, which isn't an error.
+            if !usingEmerson { errorMessage = CraftError.notConfigured.localizedDescription }
             return
         }
         rocksLoading = true
