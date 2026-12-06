@@ -47,6 +47,34 @@ final class TaskStore: ObservableObject {
 
     func beginEditingDailyNote() { dailyNoteBaseline = dailyNoteContent }
 
+    // MARK: - Watching Emerson's folder
+
+    private var watcher: EmersonWatcher?
+
+    /// Emerson syncs in seconds, so while Emerson is on, a change in its
+    /// folder (from another device or app) reloads the tasks and daily note.
+    /// Called on every refresh; it only does work when the folder or the
+    /// backend has changed.
+    private func ensureWatcher() {
+        guard usingEmerson, let root = EmersonLocation.root() else {
+            watcher?.stop()
+            watcher = nil
+            return
+        }
+        if watcher?.folder == root { return }
+        watcher?.stop()
+        watcher = EmersonWatcher(folder: root) { [weak self] in
+            Task { await self?.changedOnDisk() }
+        }
+    }
+
+    /// A quiet reload: no spinner, no error alerts, and the daily note is left
+    /// alone while it is being edited.
+    private func changedOnDisk() async {
+        await refresh(quiet: true)
+        if dailyNoteBaseline == nil { await loadDailyNote(quiet: true) }
+    }
+
     private var cloudConfigObserver: NSObjectProtocol?
 
     init() {
@@ -145,13 +173,16 @@ final class TaskStore: ObservableObject {
         config = Config.load()
     }
 
-    func refresh() async {
+    func refresh(quiet: Bool = false) async {
+        ensureWatcher()
         guard config.notesConfigured else {
-            errorMessage = notConfiguredMessage
+            if !quiet { errorMessage = notConfiguredMessage }
             return
         }
-        isLoading = true
-        errorMessage = nil
+        if !quiet {
+            isLoading = true
+            errorMessage = nil
+        }
         defer { isLoading = false }
         do {
             // "all", not active+upcoming+inbox merged — those three only
@@ -162,7 +193,7 @@ final class TaskStore: ObservableObject {
             // tasks than Brandon actually has in Craft.
             tasks = try await backend.listTasks()
         } catch {
-            errorMessage = error.localizedDescription
+            if !quiet { errorMessage = error.localizedDescription }
         }
     }
 
@@ -276,17 +307,18 @@ final class TaskStore: ObservableObject {
 
     // MARK: - Daily note
 
-    func loadDailyNote() async {
+    func loadDailyNote(quiet: Bool = false) async {
         guard config.notesConfigured else {
-            errorMessage = notConfiguredMessage
+            if !quiet { errorMessage = notConfiguredMessage }
             return
         }
-        dailyNoteLoading = true
+        if !quiet { dailyNoteLoading = true }
         defer { dailyNoteLoading = false }
         do {
-            dailyNoteContent = try await backend.dailyNote(day: todayKey)
+            let fresh = try await backend.dailyNote(day: todayKey)
+            if fresh != dailyNoteContent { dailyNoteContent = fresh }
         } catch {
-            errorMessage = error.localizedDescription
+            if !quiet { errorMessage = error.localizedDescription }
         }
     }
 

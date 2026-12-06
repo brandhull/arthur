@@ -82,6 +82,8 @@ struct QuickCaptureView: View {
     @State private var selectedFolder: CraftFolder?
     @State private var allFolders: [CraftFolder] = []
     @State private var isLoadingFolders = false
+    /// Which place `allFolders` came from, so folders from Craft are never offered once Emerson is on.
+    @State private var foldersBackend: NotesBackendKind?
     // A page created by a submit whose body append then failed — a retry with
     // the same title/folder reuses it instead of creating a second page.
     @State private var pendingPage: (id: String, title: String, folderId: String)?
@@ -217,9 +219,11 @@ struct QuickCaptureView: View {
         .animation(.easeInOut(duration: 0.15), value: canSave)
         .foregroundStyle(Theme.primary(effectiveScheme))
         .onAppear(perform: handleOnAppear)
+        .onChange(of: isActive) { if isActive { loadFolders() } }
         .onChange(of: target) {
             craftErrorMessage = nil
             statusMessage = nil
+            if target == .newPage { loadFolders() }
             if target == .baserow { carryDraftTextIntoForm() }
         }
     }
@@ -675,12 +679,17 @@ struct QuickCaptureView: View {
 
     private func loadFolders() {
         guard !isLoadingFolders, store.config.notesConfigured else { return }
+        let client = store.config.notesBackend()
+        if foldersBackend != client.kind {
+            allFolders = []
+            selectedFolder = nil
+        }
         isLoadingFolders = true
         Task {
             defer { isLoadingFolders = false }
-            let client = store.config.notesBackend()
             guard let folders = try? await client.listFolders() else { return }
             allFolders = folders
+            foldersBackend = client.kind
         }
     }
 
