@@ -1,7 +1,7 @@
 import Foundation
 import ArthurKit
 
-/// State behind the Bits tab: the list (Bits or Archive), plus the
+/// State behind the list: the list (Bits or Archive), plus the
 /// add/edit/archive/delete operations against Baserow. Every mutation is
 /// optimistic where it removes a card (archive/delete) and puts the card
 /// back if Baserow rejects it.
@@ -21,7 +21,7 @@ final class BitsStore: ObservableObject {
     private var loadGeneration = 0
 
     private func client(_ config: Config) -> BitsClient? {
-        guard config.isBitsConfigured, let tableId = config.bitsTableId else { return nil }
+        guard config.isConfigured, let tableId = config.bitsTableId else { return nil }
         return BitsClient(token: config.baserowToken, tableId: tableId)
     }
 
@@ -59,7 +59,7 @@ final class BitsStore: ObservableObject {
     func add(text: String, config: Config) async -> Bool {
         lastAddWasOffline = false
         guard let client = client(config) else {
-            errorMessage = "Choose your Bits table in Settings."
+            errorMessage = BaserowError.notConfigured.localizedDescription
             return false
         }
         do {

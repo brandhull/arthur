@@ -3,6 +3,21 @@
 All notable changes to Arthur. Versioning rules are in `VERSIONING.md`.
 Sections: **Added**, **Changed**, **Fixed**, **Removed**.
 
+## [2.0.0] - 2026-12-27
+
+Arthur is now a quick-capture app for one thing: Bits in Baserow.
+
+### Changed
+- One screen: a box to type a Bit into, Save (⌘Return), and the recent Bits
+  under it with Edit, Copy, Archive and Delete, plus the Archive view.
+- Settings is the Baserow token, the Bits table and appearance. The token is masked.
+- Plain text only.
+
+### Removed
+- Tasks, Reflection, Rocks, Craft, Emerson, Seneca and the splash screen,
+  capture to other Baserow databases, and ArthurBar. The last version with
+  them is tagged `full-app-1.9.0`.
+
 ## [Unreleased]
 
 ## [1.9.0] - 2026-11-26

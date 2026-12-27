@@ -39,7 +39,7 @@ public struct Bit: Identifiable, Equatable {
 }
 
 /// Reads and writes Bits straight against Baserow (no Cloudflare proxy, no
-/// PIN) — Arthur already holds a Baserow token for Seneca and Quick Capture.
+/// PIN) — using the Baserow token from Settings.
 public struct BitsClient {
     private static let textField = "Text"
     private static let createdField = "Created"

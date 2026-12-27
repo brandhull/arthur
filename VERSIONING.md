@@ -1,7 +1,7 @@
 # Versioning
 
 Arthur uses [Semantic Versioning](https://semver.org): `MAJOR.MINOR.PATCH`.
-One version covers all three targets (Arthur-Mac, Arthur-iOS, ArthurBar) —
+One version covers both targets (Arthur-Mac, Arthur-iOS) —
 they ship together and share ArthurKit.
 
 | Bump | When | Examples |
@@ -24,7 +24,7 @@ Separate from the version. It is the git commit count at build time
 (`git rev-list --count HEAD`), stamped into `CFBundleVersion` by a post-build
 script on each target (see `project.yml`). It rises automatically, which is
 what App Store Connect / TestFlight needs to be unique per upload. Settings
-(and ArthurBar's menu) show it as `1.0.0 (66)`, so you can tell exactly which
+show it as `1.0.0 (66)`, so you can tell exactly which
 build is installed on a device.
 
 ## Cutting a release

@@ -1,5 +1,8 @@
 # Arthur — Scope Doc
 
+> **2.0 (2026-12-27):** Arthur was cut down to Bits quick capture. See README.md.
+> Everything below describes the app before that.
+
 Status: **v1 built, iterating on UI/UX feedback.**
 
 ## What this is

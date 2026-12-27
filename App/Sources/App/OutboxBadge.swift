@@ -23,7 +23,6 @@ struct OutboxBadge: View {
                 .overlay(Capsule().stroke(Theme.secondaryText(scheme).opacity(0.4), lineWidth: 0.5))
             }
             .buttonStyle(.plain)
-            .padding(12)
             .sheet(isPresented: $showingList) { OutboxListView(outbox: outbox, scheme: scheme) }
         }
     }
@@ -74,8 +73,8 @@ struct OutboxListView: View {
 
     private func row(_ item: OutboxItem) -> some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text(item.label).font(.caption).foregroundStyle(Theme.secondaryText(scheme))
-            Text(item.text).lineLimit(4)
+            Text(item.createdAt.formatted(date: .abbreviated, time: .shortened)).font(.caption).foregroundStyle(Theme.secondaryText(scheme))
+            Text(item.fullText).lineLimit(4)
             if let failure = item.failure {
                 Text(failure).font(.caption).foregroundStyle(.red)
             }
@@ -83,7 +82,7 @@ struct OutboxListView: View {
                 if item.failure != nil {
                     Button("Retry") { Task { await outbox.retry(item) } }
                 }
-                Button("Copy") { copy(item.text) }
+                Button("Copy") { copy(item.fullText) }
                 Button("Discard", role: .destructive) { outbox.discard(item) }
             }
             .font(.caption)

@@ -1,13 +1,7 @@
 import SwiftUI
 
-/// Custom capsule-pill filter row — not the native segmented Picker, which
-/// is themed by the system accent color with no supported way to override
-/// just the selected segment's fill/text color (Brandon explicitly didn't
-/// want that blue). Used by Tasks' Today/Tomorrow filter and Quick
-/// Capture's Craft/Baserow source toggle — pulled out into one shared
-/// component specifically because Brandon asked for the Quick Capture
-/// toggle to visually duplicate the Tasks filter exactly; sharing the
-/// actual view code guarantees that instead of two copies drifting apart.
+/// Capsule-pill filter row, used instead of the system segmented picker so
+/// the selected pill isn't tinted with the accent color.
 struct PillFilterBar<Item: Identifiable & Hashable>: View {
     let items: [Item]
     let label: (Item) -> String
@@ -87,17 +81,7 @@ struct PillFilterBar<Item: Identifiable & Hashable>: View {
     }
 }
 
-/// A single capsule button styled identically to one *selected* pill inside
-/// PillFilterBar (same font size, padding, capsule shape, and fill/text
-/// colors) — used for Rocks/Reflection's "Edit"/"Save"/"Cancel" buttons so
-/// they read as the exact same kind of control as the Tasks filter and
-/// Quick Capture's Craft/Baserow toggle, at the same position in the header
-/// row (leading edge, not trailing — Brandon wanted all four tabs' header
-/// rows to place their one interactive element in the identical spot).
-/// Deliberately duplicates PillFilterBar's font/padding constants rather
-/// than sharing them — those are private to keep PillFilterBar's own
-/// surface area small, and this is simple enough not to be worth threading
-/// them through as parameters.
+/// A capsule button styled like a selected pill.
 struct PillActionButton: View {
     let label: String
     let scheme: ColorScheme

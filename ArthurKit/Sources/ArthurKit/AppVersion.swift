@@ -1,7 +1,7 @@
 import Foundation
 
 /// The running app's version, read from its own Info.plist so Settings and
-/// ArthurBar's menu can show exactly which build is installed on a device.
+/// Settings can show exactly which build is installed on a device.
 /// `short` is MARKETING_VERSION (see VERSIONING.md); `build` is the git
 /// commit count stamped in at build time.
 public enum AppVersion {
