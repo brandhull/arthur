@@ -129,7 +129,10 @@ struct ContentView: View {
             PillActionButton(label: isSaving ? "Saving…" : "Save", scheme: scheme, action: save)
                 .keyboardShortcut(.return, modifiers: .command)
                 .disabled(trimmed.isEmpty || isSaving)
-                .opacity(trimmed.isEmpty || isSaving ? 0.4 : 1)
+                // Nothing to save, no button. It keeps its space so the
+                // canvas doesn't jump when you start typing.
+                .opacity(trimmed.isEmpty && !isSaving ? 0 : 1)
+                .accessibilityHidden(trimmed.isEmpty && !isSaving)
         }
         .padding(.horizontal, 20)
         .padding(.vertical, 10)
