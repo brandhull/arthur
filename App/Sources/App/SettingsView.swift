@@ -51,6 +51,12 @@ struct SettingsView: View {
         #endif
     }
 
+    /// Where Arthur keeps its tasks, daily note and captures on this device.
+    /// Takes effect on Done, with the rest of Settings.
+    @State private var backendChoice: NotesBackendKind = EmersonLocation.backend
+    @State private var emersonInboxes: [InboxDestination] = []
+    @State private var emersonDefaultInboxId: String?
+
     @State private var inboxes: [InboxDestination] = []
     @State private var defaultInboxId: String?
     @State private var defaultCaptureTarget: String = CaptureTarget.page.rawValue
@@ -94,7 +100,21 @@ struct SettingsView: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
-                    FieldLabel(title: "Craft connection")
+                    FieldLabel(title: "Notes live in")
+                    FieldBox(scheme: effectiveScheme) {
+                        Picker("Notes live in", selection: $backendChoice) {
+                            ForEach(NotesBackendKind.allCases) { Text($0.label).tag($0) }
+                        }
+                        .pickerStyle(.segmented)
+                        .labelsHidden()
+                        .padding(12)
+                    }
+                    if backendChoice == .emerson {
+                        EmersonSettingsSection(inboxes: $emersonInboxes, defaultInboxId: $emersonDefaultInboxId,
+                                               scheme: effectiveScheme, fieldFont: fieldFont)
+                    }
+
+                    FieldLabel(title: backendChoice == .emerson ? "Craft connection (Rocks only)" : "Craft connection")
                     FieldBox(scheme: effectiveScheme) {
                         TextField("", text: $craftLink)
                             .multilineTextAlignment(.leading)
@@ -106,6 +126,7 @@ struct SettingsView: View {
                             .padding(12)
                     }
 
+                    if backendChoice == .craft {
                     FieldLabel(title: "Inbox documents")
                     if !inboxes.isEmpty {
                         List {
@@ -226,11 +247,13 @@ struct SettingsView: View {
                         }
                     }
 
+                    }
+
                     FieldLabel(title: "Quick Capture opens to")
                     FieldBox(scheme: effectiveScheme) {
                         MenuFieldPicker(
-                            placeholder: CaptureTarget.page.rawValue,
-                            options: CaptureTarget.allCases.map { (label: $0.rawValue, value: $0.rawValue) },
+                            placeholder: CaptureTarget.page.label,
+                            options: CaptureTarget.allCases.map { (label: $0.label, value: $0.rawValue) },
                             noneValue: CaptureTarget.page.rawValue,
                             selection: $defaultCaptureTarget, fontSize: Theme.inputFontSize(), scheme: effectiveScheme
                         )
@@ -450,7 +473,7 @@ struct SettingsView: View {
                             // documents ("Week of 2026-08-31") weren't
                             // showing up in search even right after a
                             // Force Sync — this is why.
-                            documentStore.refresh(craftLink: store.config.craftLink)
+                            documentStore.refresh(config: store.config)
                             await store.forceSync()
                             isSyncing = false
                         }
@@ -472,7 +495,7 @@ struct SettingsView: View {
                             .stroke(Theme.primary(effectiveScheme).opacity(Theme.borderOpacity), lineWidth: Theme.borderWidth)
                     )
                     .padding(.horizontal, 20)
-                    .disabled(isSyncing || craftLink.isEmpty)
+                    .disabled(isSyncing || (craftLink.isEmpty && backendChoice == .craft))
 
                     // Temporary — only appears after a real "Unexpected
                     // response from Craft" failure, since CraftClient
@@ -556,6 +579,9 @@ struct SettingsView: View {
         hasTaskTraceLog = FileManager.default.fileExists(atPath: taskTraceLogURL.path)
         craftLink = store.config.craftLink
         inboxes = store.config.inboxes
+        emersonInboxes = store.config.emersonInboxes
+        emersonDefaultInboxId = store.config.emersonDefaultInboxId
+        backendChoice = EmersonLocation.backend
         defaultInboxId = store.config.defaultInboxId
         defaultCaptureTarget = store.config.defaultCaptureTarget ?? CaptureTarget.page.rawValue
         baserowToken = store.config.baserowToken
@@ -638,6 +664,13 @@ struct SettingsView: View {
         }
         store.config.craftLink = craftLink
         store.config.inboxes = inboxes
+        if let id = emersonDefaultInboxId, !emersonInboxes.contains(where: { $0.id == id }) {
+            emersonDefaultInboxId = nil
+        }
+        store.config.emersonInboxes = emersonInboxes
+        store.config.emersonDefaultInboxId = emersonDefaultInboxId
+        // Per device and applied before the refresh below, so the new place is read at once.
+        EmersonLocation.backend = backendChoice
         store.config.defaultInboxId = defaultInboxId
         store.config.defaultCaptureTarget = defaultCaptureTarget == CaptureTarget.page.rawValue ? nil : defaultCaptureTarget
         store.config.baserowToken = baserowToken
@@ -668,7 +701,7 @@ struct SettingsView: View {
         store.config.senecaAuthorField = senecaAuthorField.trimmingCharacters(in: .whitespaces).isEmpty ? "Author" : senecaAuthorField
         store.config.save()
         store.reloadConfig()
-        documentStore.refresh(craftLink: store.config.craftLink)
+        documentStore.refresh(config: store.config)
         Task { await store.forceSync() }
     }
 }

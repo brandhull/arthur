@@ -85,7 +85,7 @@ struct QuickCaptureBarView: View {
         .preferredColorScheme(.dark)
         .onAppear {
             config = Config.load()
-            documentStore.refreshIfStale(craftLink: config.craftLink)
+            documentStore.refreshIfStale(config: config)
         }
     }
 
@@ -163,26 +163,26 @@ struct QuickCaptureBarView: View {
         subPagesParentId = doc.id
         isLoadingSubPages = true
         defer { isLoadingSubPages = false }
-        let client = CraftClient(url: config.craftLink)
+        let client = config.notesBackend()
         subPages = (try? await client.subPages(of: doc.id)) ?? []
     }
 
     private func submit() {
         guard let selectedDoc else { return }
-        guard !config.craftLink.isEmpty else {
-            errorMessage = "Set your Craft link in Arthur's Settings first."
+        guard config.notesConfigured else {
+            errorMessage = NotesBackendError.notConfigured(EmersonLocation.backend).localizedDescription
             return
         }
         isSubmitting = true
         errorMessage = nil
-        let client = CraftClient(url: config.craftLink)
+        let client = config.notesBackend()
         // Same separator markdown as the main app's Quick Capture — verified
         // live that ***** (not ***) is what actually round-trips to Craft's
         // "regular" separator style.
         let markdown = addSeparator ? text + "\n\n*****" : text
         Task {
             do {
-                try await client.appendBlocks(pageId: selectedDoc.id, markdown: markdown)
+                try await client.append(toDocument: selectedDoc.id, markdown: markdown)
                 // Marks the top-level parent used, not the sub-page itself,
                 // when one was picked — same fix as the main app's Quick
                 // Capture, for the same reason (sub-page titles like "1:1s"

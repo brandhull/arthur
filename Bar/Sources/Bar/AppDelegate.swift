@@ -124,20 +124,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         return true
     }
 
-    /// The clip page and Craft link, or nil after telling the user what's
+    /// The clip page and where it lives, or nil after telling the user what's
     /// missing.
-    private func clipDestination() -> (page: ClipPage, craftLink: String)? {
+    private func clipDestination() -> (page: ClipPage, backend: NotesBackend)? {
         guard let page = ClipStore.page else {
             Toast.shared.show("Choose a clip page in ArthurBar settings", isError: true)
             openSettings()
             return nil
         }
         let config = Config.load()
-        guard config.isConfigured else {
-            Toast.shared.show("Set up Craft in Arthur first", isError: true)
+        guard config.notesConfigured else {
+            Toast.shared.show(EmersonLocation.backend == .emerson ? "Choose Emerson's notes folder in Arthur first" : "Set up Craft in Arthur first", isError: true)
             return nil
         }
-        return (page, config.craftLink)
+        return (page, config.notesBackend())
     }
 
     /// Drag over part of the screen and it's appended to the clip page.
@@ -161,7 +161,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             // Free to take another while this one uploads.
             isCapturingScreenshot = false
             guard let image else { return }
-            await clipImage(image, to: target.page, craftLink: target.craftLink, onClipboard: false)
+            await clipImage(image, to: target.page, backend: target.backend, onClipboard: false)
         }
     }
 
@@ -171,7 +171,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// image. If a text save fails, the text goes onto the clipboard so it
     /// isn't lost.
     private func clipSelection() {
-        guard let (page, craftLink) = clipDestination() else { return }
+        guard let (page, backend) = clipDestination() else { return }
         Task { @MainActor in
             let grabbed = await SelectionGrabber.grab()
             if grabbed.needsPermission {
@@ -181,7 +181,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             var text = grabbed.text ?? ""
             if text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                 if let image = ClipboardImage.data(from: .general) {
-                    await clipImage(image, to: page, craftLink: craftLink, onClipboard: true)
+                    await clipImage(image, to: page, backend: backend, onClipboard: true)
                     return
                 }
                 text = NSPasteboard.general.string(forType: .string) ?? ""
@@ -192,7 +192,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 return
             }
             do {
-                try await CraftClient(url: craftLink).appendBlocks(pageId: page.id, markdown: clip)
+                try await backend.append(toDocument: page.id, markdown: clip)
                 ClipStore.record(text: clip, pageTitle: page.title)
                 statusItem.menu = buildMenu()
                 Toast.shared.show("Added to \(page.title)")
@@ -209,11 +209,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// Shrinks an image and appends it to the clip page. A copied image stays
     /// on the clipboard; a fresh screenshot (`onClipboard: false`) is put
     /// there only if sending fails, so it isn't lost.
-    private func clipImage(_ original: Data, to page: ClipPage, craftLink: String, onClipboard: Bool) async {
+    private func clipImage(_ original: Data, to page: ClipPage, backend: NotesBackend, onClipboard: Bool) async {
         Toast.shared.show("Sending image…")
         do {
             let jpeg = try await Task.detached { try ImagePrep.jpegForCraft(original) }.value
-            try await CraftClient(url: craftLink).appendImage(pageId: page.id, jpeg: jpeg)
+            try await backend.appendImage(toDocument: page.id, jpeg: jpeg)
             ClipStore.recordImage(pageTitle: page.title)
             statusItem.menu = buildMenu()
             Toast.shared.show("Image added to \(page.title)")

@@ -53,6 +53,7 @@ struct ReflectionView: View {
                     }
                 } else {
                     PillActionButton(label: "Edit", scheme: effectiveScheme) {
+                        store.beginEditingDailyNote()
                         draftContent = store.dailyNoteContent
                         isEditing = true
                     }

@@ -68,6 +68,11 @@ public struct Config: Codable {
     /// Brandon's explicit ask for this to be an opt-in toggle, not a new
     /// always-on default.
     public var pinOnTop: Bool
+    /// Inbox notes for new tasks when Arthur is using Emerson. `id` is the
+    /// note's path inside Emerson's notes folder, which is the same on every
+    /// device. Kept apart from `inboxes` so switching back to Craft is lossless.
+    public var emersonInboxes: [InboxDestination]
+    public var emersonDefaultInboxId: String?
     /// Bumped on every save() — the only way to tell which of "the local
     /// file" and "iCloud's copy" is actually newer when they disagree,
     /// since Codable structs have no other ordering signal. Defaults to
@@ -87,6 +92,7 @@ public struct Config: Codable {
                 bitsDatabaseId: Int? = nil, bitsTableId: Int? = nil,
                 baserowCaptureFields: [String: Int] = [:], defaultCaptureTarget: String? = nil,
                 rocksDocumentId: String? = nil, pinOnTop: Bool = false,
+                emersonInboxes: [InboxDestination] = [], emersonDefaultInboxId: String? = nil,
                 lastModified: Date = .distantPast) {
         self.craftLink = craftLink
         self.inboxes = inboxes
@@ -105,6 +111,8 @@ public struct Config: Codable {
         self.bitsTableId = bitsTableId
         self.rocksDocumentId = rocksDocumentId
         self.pinOnTop = pinOnTop
+        self.emersonInboxes = emersonInboxes
+        self.emersonDefaultInboxId = emersonDefaultInboxId
         self.lastModified = lastModified
     }
 
@@ -134,6 +142,8 @@ public struct Config: Codable {
         bitsTableId = try c.decodeIfPresent(Int.self, forKey: .bitsTableId)
         rocksDocumentId = try c.decodeIfPresent(String.self, forKey: .rocksDocumentId)
         pinOnTop = try c.decodeIfPresent(Bool.self, forKey: .pinOnTop) ?? false
+        emersonInboxes = try c.decodeIfPresent([InboxDestination].self, forKey: .emersonInboxes) ?? []
+        emersonDefaultInboxId = try c.decodeIfPresent(String.self, forKey: .emersonDefaultInboxId)
         lastModified = try c.decodeIfPresent(Date.self, forKey: .lastModified) ?? .distantPast
     }
 

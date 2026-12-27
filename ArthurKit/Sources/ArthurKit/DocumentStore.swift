@@ -18,40 +18,65 @@ public final class DocumentStore: ObservableObject {
     @Published public var isRefreshing = false
 
     private var lastFetch: Date?
-    private var cacheFile: URL { Config.supportDir.appendingPathComponent("documents.json") }
-    private var recentsFile: URL { Config.supportDir.appendingPathComponent("recents.json") }
+    /// Which backend's documents are held. Craft and Emerson ids mean different
+    /// things (block ids vs note paths), so each keeps its own cache and recents.
+    private var loadedKind: NotesBackendKind
+    private func cacheFile(_ kind: NotesBackendKind) -> URL {
+        Config.supportDir.appendingPathComponent(kind == .emerson ? "documents-emerson.json" : "documents.json")
+    }
+    private func recentsFile(_ kind: NotesBackendKind) -> URL {
+        Config.supportDir.appendingPathComponent(kind == .emerson ? "recents-emerson.json" : "recents.json")
+    }
 
     private struct Cache: Codable { var fetchedAt: Date; var docs: [CraftDocument] }
 
     public init() {
-        if let data = try? Data(contentsOf: cacheFile),
+        loadedKind = EmersonLocation.backend
+        loadCache(for: loadedKind)
+    }
+
+    private func loadCache(for kind: NotesBackendKind) {
+        loadedKind = kind
+        documents = []
+        recentIds = []
+        lastFetch = nil
+        if let data = try? Data(contentsOf: cacheFile(kind)),
            let cache = try? JSONDecoder().decode(Cache.self, from: data) {
             documents = cache.docs
             lastFetch = cache.fetchedAt
         }
-        if let data = try? Data(contentsOf: recentsFile),
+        if let data = try? Data(contentsOf: recentsFile(kind)),
            let ids = try? JSONDecoder().decode([String].self, from: data) {
             recentIds = ids
         }
     }
 
-    public func refreshIfStale(craftLink: String, maxAge: TimeInterval = 15 * 60) {
-        if let lastFetch, Date().timeIntervalSince(lastFetch) < maxAge, !documents.isEmpty { return }
-        refresh(craftLink: craftLink)
+    /// Craft's list takes a network round trip, so it's kept 15 minutes;
+    /// Emerson's is a local folder scan, so it's cheap to keep current.
+    public func refreshIfStale(config: Config, maxAge: TimeInterval? = nil) {
+        let kind = EmersonLocation.backend
+        if kind != loadedKind { loadCache(for: kind) }
+        let age = maxAge ?? (kind == .emerson ? 5 : 15 * 60)
+        if let lastFetch, Date().timeIntervalSince(lastFetch) < age, !documents.isEmpty { return }
+        refresh(config: config)
     }
 
-    public func refresh(craftLink: String) {
-        guard !isRefreshing, !craftLink.isEmpty else { return }
+    public func refresh(config: Config) {
+        let kind = EmersonLocation.backend
+        if kind != loadedKind { loadCache(for: kind) }
+        guard !isRefreshing, config.notesConfigured else { return }
         isRefreshing = true
+        let backend = config.notesBackend()
         Task {
             defer { isRefreshing = false }
             do {
-                let docs = try await CraftClient(url: craftLink).listAllDocuments()
+                let docs = try await backend.listDocuments()
+                guard kind == loadedKind else { return }
                 documents = docs
                 lastFetch = Date()
                 let cache = Cache(fetchedAt: Date(), docs: docs)
                 if let data = try? JSONEncoder().encode(cache) {
-                    try? data.write(to: cacheFile)
+                    try? data.write(to: cacheFile(kind))
                 }
             } catch {
                 // Stale cache is still useful; just leave it in place.
@@ -59,12 +84,25 @@ public final class DocumentStore: ObservableObject {
         }
     }
 
+    /// Kept for callers that only know the Craft link.
+    public func refreshIfStale(craftLink: String, maxAge: TimeInterval = 15 * 60) {
+        var config = Config.load()
+        config.craftLink = craftLink
+        refreshIfStale(config: config, maxAge: maxAge)
+    }
+
+    public func refresh(craftLink: String) {
+        var config = Config.load()
+        config.craftLink = craftLink
+        refresh(config: config)
+    }
+
     public func markUsed(_ id: String) {
         recentIds.removeAll { $0 == id }
         recentIds.insert(id, at: 0)
         recentIds = Array(recentIds.prefix(8))
         if let data = try? JSONEncoder().encode(recentIds) {
-            try? data.write(to: recentsFile)
+            try? data.write(to: recentsFile(loadedKind))
         }
     }
 
