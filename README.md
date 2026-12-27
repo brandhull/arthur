@@ -2,9 +2,11 @@
 
 A quick-capture app for the Bits table in Baserow, on Mac, iPhone and iPad.
 
-- Type a Bit and press Save (⌘Return).
-- Recent Bits are listed underneath: Edit, Copy, Archive, Delete. Archive has
-  its own view.
+- Type on the blank canvas and press Save (⌘Return).
+- It auto-saves every minute and when you leave the app. Until you press Save,
+  those updates go to the same Bit.
+- The list button (⌘L) shows recent Bits: Edit, Copy, Archive, Delete, and an
+  Archive view.
 - With no connection, a Bit waits in a queue and sends when you're back online.
 - Settings sync between devices through iCloud. Appearance stays per device.
 

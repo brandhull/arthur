@@ -11,10 +11,6 @@ final class BitsStore: ObservableObject {
     @Published var showingArchive = false
     @Published private(set) var isLoading = false
     @Published var errorMessage: String?
-    /// Set by `add` when it failed because the device is clearly offline,
-    /// so the caller can queue the Bit instead of reporting an error.
-    private(set) var lastAddWasOffline = false
-
     /// Guards against an older, slower fetch landing after a newer one (e.g.
     /// toggling Bits/Archive quickly) and overwriting the list with the
     /// wrong side.
@@ -51,27 +47,6 @@ final class BitsStore: ObservableObject {
         showingArchive = archive
         bits = []
         await load(config)
-    }
-
-    /// Creates a new Bit and refreshes the (non-archive) list so it shows at
-    /// the top. Returns whether Baserow accepted it, so the capture screen
-    /// can keep the text on failure.
-    func add(text: String, config: Config) async -> Bool {
-        lastAddWasOffline = false
-        guard let client = client(config) else {
-            errorMessage = BaserowError.notConfigured.localizedDescription
-            return false
-        }
-        do {
-            try await client.add(text: text)
-        } catch {
-            lastAddWasOffline = isClearlyOffline(error)
-            errorMessage = error.localizedDescription
-            return false
-        }
-        showingArchive = false
-        await load(config)
-        return true
     }
 
     func saveEdit(_ bit: Bit, text: String, config: Config) async -> Bool {

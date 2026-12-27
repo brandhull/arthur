@@ -8,8 +8,12 @@ Sections: **Added**, **Changed**, **Fixed**, **Removed**.
 Arthur is now a quick-capture app for one thing: Bits in Baserow.
 
 ### Changed
-- One screen: a box to type a Bit into, Save (⌘Return), and the recent Bits
-  under it with Edit, Copy, Archive and Delete, plus the Archive view.
+- The opening screen is a blank canvas with Save (⌘Return). The saved Bits,
+  with Edit, Copy, Archive, Delete and the Archive view, are cards behind the
+  list button (⌘L); long ones are cut short until you press More.
+- Auto-save, as in the Bits web app: the draft survives a quit, and it syncs to
+  Baserow every minute and on leaving the app, into one Bit until you Save.
+- New icon: a chip on the deep blue gradient Emerson, Jim and Basecomp use.
 - Settings is the Baserow token, the Bits table and appearance. The token is masked.
 - Plain text only.
 

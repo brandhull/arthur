@@ -65,8 +65,12 @@ public struct BitsClient {
             .sorted { $0.id > $1.id }
     }
 
-    public func add(text: String) async throws {
-        try await client.createRow(tableId: tableId, fields: [Self.textField: text])
+    /// Returns the new row's id, so auto-save can keep updating it.
+    @discardableResult
+    public func add(text: String) async throws -> Int {
+        guard let row = try await client.createRow(tableId: tableId, fields: [Self.textField: text])
+        else { throw BaserowError.badResponse }
+        return row.id
     }
 
     public func update(id: Int, text: String) async throws {

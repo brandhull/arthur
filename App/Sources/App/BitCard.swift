@@ -15,6 +15,10 @@ struct BitCard: View {
     @State private var draft = ""
     @State private var isSaving = false
     @State private var copied = false
+    @State private var isExpanded = false
+
+    /// Long Bits are cut short so the list reads as a series of cards.
+    private var isLong: Bool { bit.text.count > 240 || bit.text.filter(\.isNewline).count >= 6 }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -31,6 +35,7 @@ struct BitCard: View {
                 Text(bit.text)
                     .font(.system(size: fontSize))
                     .lineSpacing(3)
+                    .lineLimit(isLong && !isExpanded ? 6 : nil)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .contentShape(Rectangle())
                     .onTapGesture { if !isArchive { beginEditing() } }
@@ -39,6 +44,7 @@ struct BitCard: View {
                     Text(bit.displayDate)
                         .font(.system(size: fontSize * 0.75))
                         .foregroundStyle(Theme.secondaryText(scheme))
+                    if isLong { action(isExpanded ? "Less" : "More") { isExpanded.toggle() } }
                     Spacer()
                     if !isArchive { action("Edit", beginEditing) }
                     action(copied ? "Copied" : "Copy", copy)
