@@ -34,7 +34,7 @@ func render(_ pixels: Int, rounded: Bool) -> Data {
         .applying(.init(paletteColors: [NSColor(cgColor: rgb(0xF3F3EE))!]))
     guard let image = NSImage(systemSymbolName: symbol, accessibilityDescription: nil)?
         .withSymbolConfiguration(configuration) else { fatalError("No symbol named \(symbol)") }
-    let scale = side * 0.64 / max(image.size.width, image.size.height)
+    let scale = side * 0.72 / max(image.size.width, image.size.height)
     let size = NSSize(width: image.size.width * scale, height: image.size.height * scale)
     NSGraphicsContext.current = NSGraphicsContext(cgContext: context, flipped: false)
     image.draw(in: NSRect(x: (side - size.width) / 2, y: (side - size.height) / 2, width: size.width, height: size.height))
