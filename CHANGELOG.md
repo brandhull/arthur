@@ -19,6 +19,8 @@ Arthur is now a quick-capture app for one thing: Bits in Baserow.
 - Settings is the Baserow token, the Bits table and appearance. The token is masked.
 - Plain text only, with dash lists: a line starting "- " is indented, wrapped
   lines included. Return starts the next dash; Return on an empty one ends it.
+- Bit cards indent dash lines the same way. A Bit that is cut short, or being
+  edited, has an expand button that opens it on the whole window.
 
 ### Removed
 - Tasks, Reflection, Rocks, Craft, Emerson, Seneca and the splash screen,

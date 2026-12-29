@@ -16,7 +16,37 @@ struct BitsListView: View {
 
     private var fontSize: CGFloat { Theme.inputFontSize() }
 
+    /// The Bit open on the full page, if any.
+    @State private var openID: Int?
+
     var body: some View {
+        Group {
+            if let bit = bits.bits.first(where: { $0.id == openID }) {
+                VStack(alignment: .leading, spacing: 8) {
+                    if let message = bits.errorMessage {
+                        Text(message).font(.caption).foregroundStyle(.red)
+                    }
+                    card(bit, isFull: true)
+                }
+                .padding(.horizontal, 20)
+                .padding(.bottom, 16)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+            } else {
+                list
+            }
+        }
+        .padding(.top, 4)
+        .foregroundStyle(Theme.primary(scheme))
+        .task { await bits.load(store.config) }
+    }
+
+    private func card(_ bit: Bit, isFull: Bool) -> some View {
+        BitCard(bit: bit, isArchive: bits.showingArchive, config: store.config,
+                bits: bits, scheme: scheme, fontSize: fontSize, isFull: isFull,
+                toggleFull: { openID = isFull ? nil : bit.id })
+    }
+
+    private var list: some View {
         VStack(spacing: 12) {
             HStack(spacing: 12) {
                 PillFilterBar(
@@ -42,8 +72,7 @@ struct BitsListView: View {
                             .frame(maxWidth: .infinity, alignment: .leading)
                     }
                     ForEach(bits.bits) { bit in
-                        BitCard(bit: bit, isArchive: bits.showingArchive, config: store.config,
-                                bits: bits, scheme: scheme, fontSize: fontSize)
+                        card(bit, isFull: false)
                     }
                 }
                 .padding(.leading, 20)
@@ -52,9 +81,6 @@ struct BitsListView: View {
             }
             .refreshable { await bits.load(store.config) }
         }
-        .padding(.top, 4)
-        .foregroundStyle(Theme.primary(scheme))
-        .task { await bits.load(store.config) }
     }
 
     private var mode: Binding<BitsMode> {

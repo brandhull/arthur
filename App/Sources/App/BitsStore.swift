@@ -11,6 +11,8 @@ final class BitsStore: ObservableObject {
     @Published var showingArchive = false
     @Published private(set) var isLoading = false
     @Published var errorMessage: String?
+    /// Edits in progress, by Bit id.
+    @Published var drafts: [Int: String] = [:]
     /// Guards against an older, slower fetch landing after a newer one (e.g.
     /// toggling Bits/Archive quickly) and overwriting the list with the
     /// wrong side.
