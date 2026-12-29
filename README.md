@@ -3,6 +3,7 @@
 A quick-capture app for the Bits table in Baserow, on Mac, iPhone and iPad.
 
 - Type on the blank canvas and press Save (⌘Return).
+- Start a line with "- " for a list. Return twice to leave it.
 - It auto-saves every minute and when you leave the app. Until you press Save,
   those updates go to the same Bit.
 - The list button (⌘L) shows recent Bits: Edit, Copy, Archive, Delete, and an

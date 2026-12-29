@@ -17,7 +17,8 @@ Arthur is now a quick-capture app for one thing: Bits in Baserow.
 - The extra keyboard-hide button is on iPhone only.
 - New icon: a chip on the deep blue gradient Emerson, Jim and Basecomp use.
 - Settings is the Baserow token, the Bits table and appearance. The token is masked.
-- Plain text only.
+- Plain text only, with dash lists: a line starting "- " is indented, wrapped
+  lines included. Return starts the next dash; Return on an empty one ends it.
 
 ### Removed
 - Tasks, Reflection, Rocks, Craft, Emerson, Seneca and the splash screen,

@@ -1,8 +1,10 @@
 import SwiftUI
+import ArthurKit
 
 /// A plain-text editor that wraps UITextView and NSTextView directly, because
 /// SwiftUI's TextEditor gets two things wrong: an empty one on iOS draws an
-/// oversized caret, and on the Mac it never spellchecks.
+/// oversized caret, and on the Mac it never spellchecks. Lines starting with
+/// "- " are bullets: see `BulletList`.
 struct PlainTextEditor: View {
     @Binding var text: String
     let fontSize: CGFloat
@@ -56,6 +58,7 @@ private struct UITextViewBridge: UIViewRepresentable {
         view.autocorrectionType = .default
         view.delegate = context.coordinator
         view.text = text
+        view.styleBullets()
         // Putting the keyboard away: dragging the text down dismisses it, and
         // a button above the keyboard does the same on demand.
         view.keyboardDismissMode = .interactive
@@ -113,9 +116,11 @@ private struct UITextViewBridge: UIViewRepresentable {
         // editable, which also drops the keyboard if this had focus.
         let enabled = context.environment.isEnabled
         if uiView.isEditable != enabled { uiView.isEditable = enabled }
-        if uiView.text != text { uiView.text = text }
-        if uiView.font != font { uiView.font = font }
+        var restyle = false
+        if uiView.text != text { uiView.text = text; restyle = true }
+        if uiView.font != font { uiView.font = font; restyle = true }
         if uiView.textColor != textColor { uiView.textColor = textColor }
+        if restyle { uiView.styleBullets() }
         if focusToken != context.coordinator.focused, focusToken != 0, enabled {
             context.coordinator.focused = focusToken
             DispatchQueue.main.async { uiView.becomeFirstResponder() }
@@ -129,8 +134,45 @@ private struct UITextViewBridge: UIViewRepresentable {
         var focused = 0
         init(text: Binding<String>) { self.text = text }
         func textViewDidChange(_ textView: UITextView) {
+            // Not while autocorrect is still composing (see updateUIView).
+            if textView.markedTextRange == nil { textView.styleBullets() }
             text.wrappedValue = textView.text
         }
+
+        func textView(_ textView: UITextView, shouldChangeTextIn range: NSRange,
+                      replacementText replacement: String) -> Bool {
+            guard replacement == "\n",
+                  let edit = BulletList.returnKey(in: textView.text, selection: range)
+            else { return true }
+            // The keyboard's own insert and delete, so it keeps track of
+            // where the cursor is.
+            textView.selectedRange = edit.range
+            if edit.replacement.isEmpty {
+                textView.deleteBackward()
+            } else {
+                textView.insertText(edit.replacement)
+            }
+            return false
+        }
+
+        func textViewDidChangeSelection(_ textView: UITextView) {
+            if textView.markedTextRange == nil { textView.matchTypingToCursor() }
+        }
+    }
+}
+
+private extension UITextView {
+    func styleBullets() {
+        guard let font else { return }
+        BulletStyle.apply(to: textStorage, font: font)
+        matchTypingToCursor()
+    }
+
+    /// An empty last line has no characters to carry a style, so it takes it
+    /// from here.
+    func matchTypingToCursor() {
+        guard let font else { return }
+        typingAttributes[.paragraphStyle] = BulletStyle.paragraph(at: selectedRange.location, in: text, font: font)
     }
 }
 
@@ -178,6 +220,7 @@ private struct NSTextViewBridge: NSViewRepresentable {
         textView.isAutomaticSpellingCorrectionEnabled = true
         textView.delegate = context.coordinator
         textView.string = text
+        textView.styleBullets()
 
         let scrollView = NSScrollView()
         scrollView.documentView = textView
@@ -205,9 +248,11 @@ private struct NSTextViewBridge: NSViewRepresentable {
         let enabled = context.environment.isEnabled
         if textView.isEditable != enabled { textView.isEditable = enabled }
         if textView.isSelectable != enabled { textView.isSelectable = enabled }
-        if textView.string != text { textView.string = text }
-        if textView.font != font { textView.font = font }
+        var restyle = false
+        if textView.string != text { textView.string = text; restyle = true }
+        if textView.font != font { textView.font = font; restyle = true }
         if textView.textColor != textColor { textView.textColor = textColor }
+        if restyle { textView.styleBullets() }
         if focusToken != context.coordinator.focused, focusToken != 0, enabled {
             context.coordinator.focused = focusToken
             DispatchQueue.main.async { textView.window?.makeFirstResponder(textView) }
@@ -222,8 +267,74 @@ private struct NSTextViewBridge: NSViewRepresentable {
         init(text: Binding<String>) { self.text = text }
         func textDidChange(_ notification: Notification) {
             guard let textView = notification.object as? NSTextView else { return }
+            if !textView.hasMarkedText() { textView.styleBullets() }
             text.wrappedValue = textView.string
+        }
+
+        func textView(_ textView: NSTextView, doCommandBy selector: Selector) -> Bool {
+            guard selector == #selector(NSResponder.insertNewline(_:)), !textView.hasMarkedText(),
+                  let edit = BulletList.returnKey(in: textView.string, selection: textView.selectedRange())
+            else { return false }
+            textView.insertText(edit.replacement, replacementRange: edit.range)
+            return true
+        }
+
+        func textViewDidChangeSelection(_ notification: Notification) {
+            guard let textView = notification.object as? NSTextView, !textView.hasMarkedText() else { return }
+            textView.matchTypingToCursor()
         }
     }
 }
+
+private extension NSTextView {
+    func styleBullets() {
+        guard let font, let textStorage else { return }
+        BulletStyle.apply(to: textStorage, font: font)
+        matchTypingToCursor()
+    }
+
+    /// An empty last line has no characters to carry a style, so it takes it
+    /// from here.
+    func matchTypingToCursor() {
+        guard let font else { return }
+        typingAttributes[.paragraphStyle] = BulletStyle.paragraph(at: selectedRange().location, in: string, font: font)
+    }
+}
 #endif
+
+/// The indent for bulleted paragraphs: the dash sits in from the margin, and
+/// wrapped lines line up under the text after it.
+private enum BulletStyle {
+    #if os(iOS)
+    typealias Font = UIFont
+    #else
+    typealias Font = NSFont
+    #endif
+
+    static func paragraph(bulleted: Bool, font: Font) -> NSParagraphStyle {
+        let style = NSMutableParagraphStyle()
+        if bulleted {
+            let indent = (font.pointSize * 0.75).rounded()
+            style.firstLineHeadIndent = indent
+            style.headIndent = indent + (BulletList.marker as NSString).size(withAttributes: [.font: font]).width
+        }
+        return style
+    }
+
+    static func paragraph(at location: Int, in text: String, font: Font) -> NSParagraphStyle {
+        let string = text as NSString
+        let line = string.lineRange(for: NSRange(location: min(location, string.length), length: 0))
+        return paragraph(bulleted: string.substring(with: line).hasPrefix(BulletList.marker), font: font)
+    }
+
+    static func apply(to storage: NSTextStorage, font: Font) {
+        storage.beginEditing()
+        storage.addAttribute(.paragraphStyle, value: paragraph(bulleted: false, font: font),
+                             range: NSRange(location: 0, length: storage.length))
+        let bulleted = paragraph(bulleted: true, font: font)
+        for range in BulletList.lineRanges(in: storage.string) {
+            storage.addAttribute(.paragraphStyle, value: bulleted, range: range)
+        }
+        storage.endEditing()
+    }
+}
