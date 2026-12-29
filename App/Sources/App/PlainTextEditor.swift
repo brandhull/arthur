@@ -59,33 +59,36 @@ private struct UITextViewBridge: UIViewRepresentable {
         // Putting the keyboard away: dragging the text down dismisses it, and
         // a button above the keyboard does the same on demand.
         view.keyboardDismissMode = .interactive
-        // A rounded button in the same shape as the cards, sitting
-        // on a keyboard-styled strip with breathing room around it.
-        let bar = UIInputView(frame: CGRect(x: 0, y: 0, width: 0, height: 56), inputViewStyle: .keyboard)
-        bar.allowsSelfSizing = true
-        let button = KeyboardHideButton(type: .system)
-        let glyph = UIImage(systemName: "keyboard.chevron.compact.down",
-                            withConfiguration: UIImage.SymbolConfiguration(pointSize: 17, weight: .regular))
-        button.setImage(glyph, for: .normal)
-        button.accessibilityLabel = "Hide keyboard"
-        button.tintColor = UIColor { t in UIColor(Theme.primary(t.userInterfaceStyle == .dark ? .dark : .light)) }
-        button.backgroundColor = UIColor { t in UIColor(Theme.cardBackground(t.userInterfaceStyle == .dark ? .dark : .light)) }
-        button.layer.cornerRadius = Theme.cornerRadius
-        button.layer.cornerCurve = .continuous
-        button.layer.borderWidth = Theme.borderWidth
-        button.layer.borderColor = UIColor.separator.cgColor
-        button.addAction(UIAction { [weak view] _ in view?.resignFirstResponder() }, for: .touchUpInside)
-        button.translatesAutoresizingMaskIntoConstraints = false
-        bar.addSubview(button)
-        NSLayoutConstraint.activate([
-            button.trailingAnchor.constraint(equalTo: bar.trailingAnchor, constant: -12),
-            button.centerYAnchor.constraint(equalTo: bar.centerYAnchor),
-            // Sized from the glyph, so the space around it is the same on
-            // every side.
-            button.widthAnchor.constraint(equalToConstant: (glyph?.size.width ?? 24) + 20),
-            button.heightAnchor.constraint(equalToConstant: (glyph?.size.height ?? 20) + 20)
-        ])
-        view.inputAccessoryView = bar
+        // iPad keyboards have their own hide key; iPhone ones don't.
+        if UIDevice.current.userInterfaceIdiom == .phone {
+            // A rounded button in the same shape as the cards, sitting
+            // on a keyboard-styled strip with breathing room around it.
+            let bar = UIInputView(frame: CGRect(x: 0, y: 0, width: 0, height: 56), inputViewStyle: .keyboard)
+            bar.allowsSelfSizing = true
+            let button = KeyboardHideButton(type: .system)
+            let glyph = UIImage(systemName: "keyboard.chevron.compact.down",
+                                withConfiguration: UIImage.SymbolConfiguration(pointSize: 17, weight: .regular))
+            button.setImage(glyph, for: .normal)
+            button.accessibilityLabel = "Hide keyboard"
+            button.tintColor = UIColor { t in UIColor(Theme.primary(t.userInterfaceStyle == .dark ? .dark : .light)) }
+            button.backgroundColor = UIColor { t in UIColor(Theme.cardBackground(t.userInterfaceStyle == .dark ? .dark : .light)) }
+            button.layer.cornerRadius = Theme.cornerRadius
+            button.layer.cornerCurve = .continuous
+            button.layer.borderWidth = Theme.borderWidth
+            button.layer.borderColor = UIColor.separator.cgColor
+            button.addAction(UIAction { [weak view] _ in view?.resignFirstResponder() }, for: .touchUpInside)
+            button.translatesAutoresizingMaskIntoConstraints = false
+            bar.addSubview(button)
+            NSLayoutConstraint.activate([
+                button.trailingAnchor.constraint(equalTo: bar.trailingAnchor, constant: -12),
+                button.centerYAnchor.constraint(equalTo: bar.centerYAnchor),
+                // Sized from the glyph, so the space around it is the same on
+                // every side.
+                button.widthAnchor.constraint(equalToConstant: (glyph?.size.width ?? 24) + 20),
+                button.heightAnchor.constraint(equalToConstant: (glyph?.size.height ?? 20) + 20)
+            ])
+            view.inputAccessoryView = bar
+        }
         return view
     }
 

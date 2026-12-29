@@ -42,7 +42,9 @@ struct BitCard: View {
 
                 HStack(spacing: 4) {
                     Text(bit.displayDate)
-                        .font(.system(size: fontSize * 0.75))
+                        .font(.system(size: metaSize))
+                        .lineLimit(1)
+                        .fixedSize()
                         .foregroundStyle(Theme.secondaryText(scheme))
                     if isLong { action(isExpanded ? "Less" : "More") { isExpanded.toggle() } }
                     Spacer()
@@ -68,12 +70,17 @@ struct BitCard: View {
         )
     }
 
+    /// The date and the actions share one small size so the row stays on one line.
+    private var metaSize: CGFloat { fontSize * 0.75 }
+
     private func action(_ title: String, _ perform: @escaping () -> Void) -> some View {
         Button(action: perform) {
             Text(title)
-                .font(.system(size: fontSize * 0.8, weight: .medium))
+                .font(.system(size: metaSize, weight: .medium))
+                .lineLimit(1)
+                .fixedSize()
                 .foregroundStyle(Theme.secondaryText(scheme))
-                .padding(.horizontal, 6)
+                .padding(.horizontal, 4)
                 .padding(.vertical, 4)
                 .contentShape(Rectangle())
         }
