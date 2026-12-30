@@ -1,6 +1,6 @@
 # Arthur
 
-A quick-capture app for the Bits table in Baserow, on Mac, iPhone and iPad.
+A quick-capture app that organizes data in a table withiin Baserow.io, on Mac, iPhone and iPad.
 
 - Type on the blank canvas and press Save (⌘Return).
 - Start a line with "- " for a list. Return twice to leave it.
